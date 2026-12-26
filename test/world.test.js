@@ -59,11 +59,12 @@ test('raycast hits the near face, from inside or outside the grid', () => {
 test('city: buildings stand clear of streets and water, and nothing is loose', () => {
   for (const seed of [1, 2, 3, 42, 999]) {
     const { world, trees } = generateCity(seed);
-    assert.ok(world.total > 15000 && world.total < 90000, `bricks: ${world.total}`);
+    assert.ok(world.total > 15000 && world.total < 160000, `bricks: ${world.total}`);
     assert.ok(trees.length > 80);
     for (let i = 0; i < world.type.length; i++) {
       if (world.type[i] === EMPTY) continue;
       const [x, , z] = world.coords(i);
+      if (world.buildings[world.owner[i]].kind === 'rail') continue; // the railway runs over streets and river
       assert.ok(!ROADS.some(c => Math.abs(x + .5 - c) < 5 || Math.abs(z + .5 - c) < 5), `brick on a street at ${x},${z}`);
       assert.ok(z + 1 < WATER.z0 || z > WATER.z1, 'brick in the river');
     }

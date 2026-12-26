@@ -1,5 +1,5 @@
 import './style.css';
-import { Sim } from './game/sim.js';
+import { Sim, flies } from './game/sim.js';
 import { WEAPONS, weapon } from './game/weapons.js';
 import { View } from './render/view.js';
 import { Audio } from './audio/audio.js';
@@ -13,6 +13,9 @@ if (name) {
   document.querySelector('#winner').textContent = `SMASHING, ${name.toUpperCase()}!`;
 }
 const view = new View(canvas, name);
+const meter = document.querySelector('#fps');
+view.onFirework = () => audio.play('firework', .6);
+let escaped = false; // said once for each city
 const audio = new Audio();
 let sim = new Sim(1 + Math.floor(Math.random() * 1000));
 view.load(sim);
@@ -39,6 +42,7 @@ function grab() {
 function play() {
   audio.start();
   audio.play('click');
+  if (state === 'title') view.camYaw = view.camYawWant = Math.PI / 4; // straighten up after the title's slow spin
   setState('play');
   grab();
 }
@@ -46,10 +50,25 @@ function play() {
 function newCity() {
   sim = new Sim(1 + Math.floor(Math.random() * 100000));
   view.load(sim);
+  escaped = false;
   hud.reset();
   audio.motor(null);
   play();
   hud.banner('New city!');
+}
+
+function rebuild() {
+  if (state !== 'play') play();
+  if (sim.rebuilding > 0) return;
+  sim.rebuild();
+  escaped = false;
+  hud.banner('Building it back!');
+}
+
+function toggleNight() {
+  view.night = !view.night;
+  audio.play('switch');
+  hud.banner(view.night ? 'Night time!' : 'Good morning!');
 }
 
 function toggleView() {
@@ -65,6 +84,8 @@ const hud = new Hud({
     if (name === 'play' || name === 'resume' || name === 'no' || name === 'more') play();
     else if (name === 'view') { toggleView(); }
     else if (name === 'ask') setState('ask');
+    else if (name === 'rebuild') rebuild();
+    else if (name === 'night') toggleNight();
     else if (name === 'new') newCity();
     else if (name === 'music' || name === 'sound') { audio.start(); audio.toggle(name); audio.play('click'); }
     else if (name === 'pause') setState('pause');
@@ -83,16 +104,19 @@ addEventListener('keydown', e => {
   }
   keys.add(e.code);
   if (e.repeat) return;
-  if (e.code === 'KeyE') pressed.use = true;
+  if (e.code === 'KeyF') meter.hidden = !meter.hidden;
+  else if (e.code === 'KeyE') pressed.use = true;
   else if (e.code === 'KeyH') pressed.honk = true;
   else if (e.code === 'KeyV' || e.code === 'Tab') toggleView();
   else if (e.code === 'KeyQ' && view.mode === 'iso') turn(1);
   else if (e.code === 'KeyR' && view.mode === 'iso') turn(-1);
   else if (e.code === 'KeyM') audio.toggle('music');
   else if (e.code === 'KeyN') setState('ask');
+  else if (e.code === 'KeyB') rebuild();
+  else if (e.code === 'KeyL') toggleNight();
   else if (e.code === 'KeyP' || e.code === 'Escape') setState('pause');
-  else if (e.code === 'Equal' || e.code === 'NumpadAdd') view.zoom = Math.max(26, view.zoom - 6);
-  else if (e.code === 'Minus' || e.code === 'NumpadSubtract') view.zoom = Math.min(80, view.zoom + 6);
+  else if (e.code === 'Equal' || e.code === 'NumpadAdd') view.zoom = Math.max(26, view.zoom - 8);
+  else if (e.code === 'Minus' || e.code === 'NumpadSubtract') view.zoom = Math.min(130, view.zoom + 8);
   else if (/^Digit[1-6]$/.test(e.code)) sim.select(WEAPONS[+e.code.at(-1) - 1].id);
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -146,16 +170,22 @@ function readInput() {
   return input;
 }
 
-const SOUND_OF = { jump: 'jump', land: 'land', splash: 'splash', carhit: 'carhit', tree: 'tree', crunch: 'crunch', rubble: 'rubble', collapse: 'collapse', meteor: 'meteor', holeopen: 'holeopen', switch: 'switch', empty: 'empty', enter: 'enter', exit: 'exit', honk: 'honk', pickup: 'pickup', star: 'star' };
+const SOUND_OF = { jump: 'jump', land: 'land', splash: 'splash', carhit: 'carhit', tree: 'tree', crunch: 'crunch', rubble: 'rubble', collapse: 'collapse', meteor: 'meteor', holeopen: 'holeopen', switch: 'switch', empty: 'empty', enter: 'enter', exit: 'exit', derail: 'derail', siren: 'siren', grab: 'grab', drop: 'drop', miss: 'miss', wheel: 'wheel', train: 'toot', roar: 'roar', step: 'step', rebuild: 'rebuild', rebuilt: 'rebuilt', pickup: 'pickup', star: 'star' };
 
 function react() {
   const p = sim.player;
   for (const e of sim.events) {
     view.handle(e);
     const vol = e.x === undefined ? 1 : Math.max(.12, 1 - Math.hypot(e.x - p.x, e.z - p.z) / 110);
-    if (e.type === 'explosion') audio.play(e.kind === 'mega' ? 'bigboom' : 'boom', vol * (e.kind === 'bomblet' ? .7 : 1));
+    if (e.type === 'explosion' && e.kind === 'stomp') audio.play('stomp', vol);
+    else if (e.type === 'explosion') audio.play(e.kind === 'mega' ? 'bigboom' : 'boom', vol * (e.kind === 'bomblet' ? .7 : 1));
     else if (e.type === 'fire') { audio.play(e.id === 'meteor' ? 'meteorcall' : e.id); view.kick = 1; }
+    else if (e.type === 'honk') audio.play(e.kind === 'bike' ? 'bell' : 'honk');
+    else if (e.type === 'animal') audio.play(e.kind, vol);
     else if (SOUND_OF[e.type]) audio.play(SOUND_OF[e.type], vol);
+    if (e.type === 'derail') hud.banner('Train crash!');
+    if (e.type === 'wheel') hud.banner('Runaway wheel!');
+    if (e.type === 'animal' && !escaped && sim.life.animals.some(a => a.free)) { escaped = true; hud.banner('The animals are out!'); }
     if (e.type === 'pickup') hud.banner(weapon(e.id).name + '!', e.id);
     if (e.type === 'star') {
       hud.banner(e.n === 3 ? 'SMASHING!' : `${e.n} star${e.n > 1 ? 's' : ''}!`, 'star');
@@ -185,16 +215,21 @@ function frame(now) {
   stats.fps += (1 / Math.max(.001, raw) - stats.fps) * .05;
   if (state === 'play' || state === 'win') {
     step(dt, state === 'play' ? readInput() : {});
-    audio.motor(sim.player.vehicle?.kind, sim.player.vehicle?.speed ?? 0);
+    const ride = sim.player.vehicle;
+    audio.motor(ride?.kind, ride?.speed ?? 0, ride && flies(ride.kind) ? ride.y : 0);
+    audio.water(!!sim.spray);
     // A weak graphics card: give up shadows before giving up smoothness.
-    stats.slow = stats.fps < 35 && !document.hidden ? stats.slow + dt : 0;
-    if (stats.slow > 4 && view.sun.castShadow) view.sun.castShadow = false;
+    stats.slow = stats.fps < 50 && !document.hidden ? stats.slow + dt : 0;
+    if (stats.slow > 1.5) { view.easeOff(); stats.slow = 0; stats.fps = 60; }
   } else {
     audio.motor(null);
+    audio.water(false);
     if (state === 'title') { view.camYawWant += dt * .08; view.update(dt, sim, {}); sim.events.length = 0; }
   }
   hud.update(sim, view, audio, sim.player.vehicle ? null : sim.nearVehicle());
   view.render();
+  // F shows how smoothly it is running, and how much of the picture has been given up for that.
+  if (!meter.hidden && stats.frames % 15 === 0) meter.textContent = `${Math.round(stats.fps)} frames a second${view.level ? `, quality step ${view.level} of 4` : ', full quality'}`;
 }
 
 setState('title');
@@ -204,6 +239,8 @@ requestAnimationFrame(frame);
 window.__game = {
   get sim() { return sim; }, view, audio, stats,
   get state() { return state; },
+  /** One step without drawing, for measuring. */
+  advanceOnly(dt) { step(dt, { aim: view.aim(mouse.x, mouse.y) }); },
   /** Plays time forward without drawing every frame. */
   advance(seconds, input = {}) {
     for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30, { aim: view.aim(mouse.x, mouse.y), ...input });

@@ -19,11 +19,16 @@
       <button id="viewbtn" data-act="view" title="Change view (V)"></button>
       <button class="isoonly" data-act="turnl" title="Turn the map (Q)">⟲<kbd>Q</kbd></button>
       <button class="isoonly" data-act="turnr" title="Turn the map (R)">⟳<kbd>R</kbd></button>
+      <button id="buildbtn" data-act="rebuild" title="Build it back (B)"><span data-icon="build"></span><kbd>B</kbd></button>
+      <button data-act="night" title="Night and day (L)"><span data-icon="moon"></span><kbd>L</kbd></button>
       <button data-act="ask" title="New city (N)"><span data-icon="redo"></span><kbd>N</kbd></button>
       <button id="musicbtn" data-act="music" title="Music (M)"><span data-icon="music"></span><kbd>M</kbd></button>
       <button id="soundbtn" data-act="sound" title="Sound"><span data-icon="sound"></span></button>
       <button data-act="pause" title="Pause (P)"><span data-icon="pause"></span><kbd>P</kbd></button>
     </div>
+    <canvas id="minimap" width="96" height="96"></canvas>
+    <div id="fps" hidden></div>
+    <div id="height" hidden><b>ground</b><div><i>✈</i></div><em></em></div>
     <div id="crosshair"></div>
     <div id="banner"></div>
     <div id="prompt" hidden></div>
@@ -39,8 +44,10 @@
       <div><kbd>W</kbd><br><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><small>walk</small></div>
       <div><svg viewBox="0 0 24 32"><rect x="3" y="2" width="18" height="28" rx="9" fill="#fff"/><path d="M3 11a9 9 0 0 1 9-9v12H3z" fill="#2fd04a"/><rect x="11" y="2" width="2" height="12" fill="#1c2430"/></svg><small>smash!</small></div>
       <div><kbd class="wide">Space</kbd><small>jump</small></div>
-      <div><kbd>E</kbd><small>drive &amp; fly</small></div>
+      <div><kbd>E</kbd><small>drive, fly, ride</small></div>
+      <div><kbd>B</kbd><small>build it back</small></div>
       <div><kbd>V</kbd><small>change view</small></div>
+      <div><kbd>L</kbd><small>night time</small></div>
     </div>
   </section>
 
@@ -54,11 +61,14 @@
       <tr><td><kbd>Space</kbd></td><td>jump, or fly up</td></tr>
       <tr><td><kbd>Shift</kbd></td><td>fly down</td></tr>
       <tr><td><kbd>E</kbd></td><td>get in or out</td></tr>
-      <tr><td><kbd>H</kbd></td><td>honk</td></tr>
+      <tr><td><kbd>H</kbd></td><td>honk, or roar</td></tr>
+      <tr><td><kbd>B</kbd></td><td>build the city back up</td></tr>
+      <tr><td><kbd>L</kbd></td><td>night or day</td></tr>
       <tr><td><kbd>V</kbd></td><td>map view or your own eyes</td></tr>
       <tr><td><kbd>Q</kbd><kbd>R</kbd></td><td>turn the map</td></tr>
       <tr><td><kbd>+</kbd><kbd>−</kbd></td><td>closer or further</td></tr>
       <tr><td><kbd>M</kbd></td><td>music on or off</td></tr>
+      <tr><td><kbd>F</kbd></td><td>show frames a second</td></tr>
     </table>
   </section>
 
@@ -73,6 +83,7 @@
   <section class="panel" id="win" hidden>
     <h2>★ ★ ★<br><span id="winner">SMASHING!</span></h2>
     <div class="row">
+      <button class="big" data-act="rebuild">BUILD IT BACK</button>
       <button class="big" data-act="new">NEW CITY</button>
       <button class="big no" data-act="more">KEEP SMASHING</button>
     </div>

@@ -105,9 +105,10 @@ test('each vehicle can be entered, driven and left', () => {
     Object.assign(sim.player, { x: v.x, z: v.z + VEHICLES[kind].r + 1 });
     run(sim, DT, { use: true });
     assert.equal(sim.player.vehicle, v, kind);
-    const x = v.x;
+    const { x, z } = v;
     run(sim, 1, { drive: 1 });
-    assert.ok(Math.abs(v.x - x) > 5, `${kind} moved ${v.x - x}`);
+    const far = Math.hypot(v.x - x, v.z - z);
+    assert.ok(far > 5, `${kind} moved ${far}`);
     run(sim, DT, { use: true });
     assert.equal(sim.player.vehicle, null);
     run(sim, 8);
@@ -183,7 +184,7 @@ test('ten minutes of random mayhem never breaks anything', () => {
         if (r() < .15) input.use = true;
         if (r() < .1) for (const w of WEAPONS) if (w.id !== 'rocket') sim.player.ammo[w.id] = 5;
         if (r() < .2) sim.cycle(1);
-        if (r() < .05) { const v = sim.vehicles[Math.floor(r() * 3)]; if (!sim.player.vehicle) Object.assign(sim.player, { x: v.x, y: 0, z: v.z }); }
+        if (r() < .05) { const v = sim.vehicles[Math.floor(r() * sim.vehicles.length)]; if (!sim.player.vehicle) Object.assign(sim.player, { x: v.x, y: 0, z: v.z }); }
       }
       sim.update(1 / 30, input);
       input.use = false;
@@ -199,4 +200,72 @@ test('ten minutes of random mayhem never breaks anything', () => {
     for (const b of sim.world.buildings) if (b) left += b.cells.size;
     assert.equal(left + sim.world.destroyed, sim.world.total, 'every brick is accounted for');
   }
+});
+
+test('rebuilding puts every brick, tree and star back', () => {
+  const sim = new Sim(3);
+  const before = sim.world.type.slice();
+  const walls = sim.world.buildings.slice(1).map(b => [...b.wall]);
+  for (let x = 12; x < 180; x += 9) for (let z = 12; z < 180; z += 9) sim.explode(x, 3, z, 7);
+  run(sim, 8);
+  assert.ok(sim.stars > 0 && sim.world.destroyed > 5000);
+  sim.rebuild();
+  const [e] = sim.events.filter(e => e.type === 'rebuild');
+  assert.ok(e.bricks.length > 5000);
+  assert.equal(sim.world.destroyed, 0);
+  assert.equal(sim.stars, 0);
+  assert.deepEqual(sim.world.type, before);
+  sim.world.buildings.slice(1).forEach((b, i) => { assert.equal(b.cells.size, b.cells0.length); assert.deepEqual([...b.wall], walls[i]); });
+  assert.ok(sim.trees.every(t => t.alive));
+  // No shooting while it is flying back, and nothing falls down afterwards.
+  sim.events.length = 0;
+  const ev = run(sim, 2, { fire: true, aim: { x: 60, y: 2, z: 30 } });
+  assert.ok(!types(ev).has('fire') && !types(ev).has('collapse'));
+  assert.ok(types(run(sim, 3)).has('rebuilt'));
+  assert.ok(types(run(sim, .5, { fire: true, aim: { x: 60, y: 2, z: 30 } })).has('fire'));
+});
+
+test('rebuilding never leaves the player inside a wall', () => {
+  const sim = new Sim(1);
+  const { b } = tower(sim);
+  for (const i of [...b.cells]) sim.world.remove(i);
+  Object.assign(sim.player, { x: b.x0 + .5, y: 0, z: b.z0 + .5 });
+  sim.rebuild();
+  assert.ok(!sim.world.solid(sim.player.x, sim.player.y + 1, sim.player.z));
+  assert.equal(sim.player.x, sim.base.x0 + 12);
+});
+
+function ride(sim) {
+  const d = sim.vehicles.find(v => v.kind === 'dino');
+  Object.assign(sim.player, { x: d.x, z: d.z + 3 });
+  run(sim, DT, { use: true });
+  assert.equal(sim.player.vehicle, d);
+  sim.cars.length = 0;
+  return d;
+}
+
+test('the dinosaur walks through a tower and brings it down', () => {
+  const sim = new Sim(1);
+  const d = ride(sim);
+  // a slim one: the very wide towers take a second go
+  const b = sim.world.buildings.find(b => b?.kind === 'tower' && b.w < 10);
+  Object.assign(d, { x: b.x0 - 8, z: b.z0 + b.d / 2, yaw: Math.PI / 2 });
+  const ev = run(sim, 2.5, { drive: 1 });
+  assert.ok(sim.world.destroyed > 200, `${sim.world.destroyed}`);
+  assert.ok(types(ev).has('step') && types(ev).has('collapse'));
+  assert.ok(d.x > b.x0, 'walls do not stop it');
+});
+
+test('the dinosaur stomps and roars', () => {
+  const sim = new Sim(1);
+  const d = ride(sim);
+  const { b } = tower(sim);
+  Object.assign(d, { x: b.x0 - 4, z: b.z0 + b.d / 2 });
+  let top = 0;
+  const ev = run(sim, DT, { jump: true });
+  for (let i = 0; i < 90; i++) { ev.push(...run(sim, DT)); top = Math.max(top, d.y); }
+  assert.ok(top > 3 && d.y === 0, `${top}`);
+  assert.ok(ev.some(e => e.type === 'explosion' && e.kind === 'stomp'));
+  assert.ok(sim.world.destroyed > 30, `${sim.world.destroyed}`);
+  assert.ok(types(run(sim, .2, { honk: true })).has('roar'));
 });

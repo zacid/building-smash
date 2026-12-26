@@ -17,6 +17,8 @@ for (let city = 0; city < 6; city++) {
         jump: Math.random() < .3, down: Math.random() < .15, fire: Math.random() < .8, use: false,
         aim: { x: p.x + Math.random() * 50 - 25, y: Math.random() * 18, z: p.z + Math.random() * 50 - 25 } };
       if (Math.random() < .12) s.update(1 / 30, { use: true });
+      if (Math.random() < .07) g.sim.rebuild();
+      if (Math.random() < .1) g.view.night = !g.view.night;
       g.advance(1, input);
       await new Promise(r => setTimeout(r, 0));
     }

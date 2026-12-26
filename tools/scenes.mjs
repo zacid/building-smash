@@ -29,5 +29,21 @@ await g(() => { __game.view.look.yaw = -Math.PI * .75; __game.view.look.pitch = 
 await advance(.5); await shot('s8-fps-base');
 await g(() => { __game.sim.player.yaw = __game.view.look.yaw; });
 await advance(.1, { fire: true }); await advance(.5); await shot('s9-fps-boom');
+// the dinosaur
+await g(() => { __game.view.toggle(); __game.sim.rebuild(); });
+await advance(6);
+await g(() => { __game.view.zoom = 26; });
+await move(20, 56); await advance(.5); await shot('d1-dino-parked');
+await g(() => { const s = __game.sim, d = s.vehicles[3]; Object.assign(s.player, { x: d.x, z: d.z + 3 }); });
+await advance(.1, { use: true }); await advance(.8, { drive: 1 }); await shot('d2-dino-walking');
+await advance(.1, { honk: true }); await advance(.3); await shot('d3-dino-roar');
+await g(() => { const s = __game.sim, d = s.vehicles[3], b = s.world.buildings.find(b => b?.kind === 'flats'); Object.assign(d, { x: b.x0 - 5, z: b.z0 + b.d / 2, yaw: Math.PI / 2, speed: 0 }); __game.view.focus.set(d.x, 0, d.z); });
+await advance(.1, { jump: true }); await advance(.45); await shot('d4-dino-jump'); await advance(.6); await shot('d5-dino-stomp');
+await g(() => __game.view.toggle()); await advance(.5, { drive: 1 }); await shot('d6-dino-behind');
+await g(() => __game.view.toggle());
+// building it back
+await g(() => { const s = __game.sim; s.player.vehicle = null; for (let x = 40; x < 150; x += 9) for (let z = 10; z < 90; z += 9) s.explode(x, 3, z, 7); __game.view.zoom = 80; });
+await move(90, 50); await advance(7); await shot('r1-wrecked');
+await g(() => __game.sim.rebuild()); await advance(1.6); await shot('r2-rebuilding'); await advance(1.2); await shot('r3-rebuilding'); await advance(3); await shot('r4-rebuilt');
 console.log(errors);
 await browser.close();

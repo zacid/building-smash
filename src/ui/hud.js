@@ -1,6 +1,8 @@
 // The buttons and pictures on top of the game. Few words: a six year old should manage alone.
 import { WEAPONS } from '../game/weapons.js';
-import { STARS } from '../game/sim.js';
+import { STARS, flies } from '../game/sim.js';
+import { HEIGHT } from '../world/city.js';
+import { Minimap } from './minimap.js';
 
 const svg = body => `<svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
 const r = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
@@ -11,6 +13,8 @@ export const ICONS = {
   laser: svg(r(2, 18, 12, 8, '#f2f4f7') + r(5, 26, 4, 4, '#888') + r(14, 17, 4, 6, '#ff2a6a') + r(18, 14, 4, 5, '#ff2a6a') + r(22, 10, 4, 5, '#ff7aa8') + r(26, 6, 4, 5, '#ffd0e0')),
   meteor: svg(r(14, 14, 14, 14, '#7a3a1a') + r(17, 17, 4, 4, '#b06030') + r(9, 9, 8, 8, '#ff8a1a') + r(5, 5, 6, 6, '#ffd23a') + r(2, 2, 4, 4, '#fff1a0')),
   hole: svg(r(6, 6, 20, 20, '#b36bff') + r(3, 12, 26, 8, '#b36bff') + r(12, 3, 8, 26, '#b36bff') + r(9, 9, 14, 14, '#46217a') + r(12, 12, 8, 8, '#000')),
+  build: svg(r(3, 21, 12, 8, '#2fd04a') + r(17, 21, 12, 8, '#fff') + r(10, 12, 12, 8, '#a6ff2e') + r(14, 2, 4, 8, '#fff') + r(11, 4, 10, 3, '#fff') + r(6, 19, 3, 2, '#2fd04a') + r(20, 19, 3, 2, '#fff')),
+  moon: svg(r(10, 4, 10, 4, '#ffe14a') + r(6, 8, 8, 16, '#ffe14a') + r(10, 22, 12, 6, '#ffe14a') + r(14, 24, 12, 2, '#ffe14a') + r(20, 18, 8, 6, '#ffe14a') + r(24, 6, 4, 4, '#fff') + r(19, 12, 2, 2, '#fff')),
   eye: svg(r(6, 10, 20, 12, '#fff') + r(2, 13, 28, 6, '#fff') + r(12, 11, 8, 10, '#2fd04a') + r(14, 13, 4, 6, '#111')),
   map: svg(r(4, 4, 11, 11, '#2fd04a') + r(17, 4, 11, 11, '#fff') + r(4, 17, 11, 11, '#fff') + r(17, 17, 11, 11, '#2fd04a')),
   redo: svg(r(8, 4, 16, 5, '#fff') + r(22, 8, 5, 12, '#fff') + r(8, 23, 16, 5, '#fff') + r(5, 16, 5, 8, '#fff') + r(2, 12, 11, 5, '#fff') + r(5, 9, 5, 4, '#fff')),
@@ -21,6 +25,17 @@ export const ICONS = {
 };
 
 const $ = s => document.querySelector(s);
+const DRIVE = { jet: 'Fly the jet', heli: 'Fly the helicopter', monster: 'Drive the monster truck', racer: 'Drive the race car', fire: 'Drive the fire engine', dino: 'Ride the dinosaur', bike: 'Ride the bike' };
+const HINTS = {
+  jet: '<kbd>W</kbd> fly <kbd>A</kbd><kbd>D</kbd> turn <kbd>Space</kbd> up <kbd>Shift</kbd> down',
+  heli: '<kbd>Space</kbd> up <kbd>Shift</kbd> down <kbd>W</kbd><kbd>S</kbd> fly <kbd>A</kbd><kbd>D</kbd> turn <kbd>Click</kbd> lift and drop',
+  fire: '<kbd>W</kbd> go <kbd>A</kbd><kbd>D</kbd> steer <kbd>Click</kbd> spray water <kbd>H</kbd> siren',
+  dino: '<kbd>W</kbd> stomp about <kbd>A</kbd><kbd>D</kbd> turn <kbd>Space</kbd> BIG STOMP <kbd>H</kbd> roar <kbd>Click</kbd> fire',
+  bike: '<kbd>W</kbd> pedal <kbd>A</kbd><kbd>D</kbd> steer <kbd>H</kbd> ring the bell',
+  car: '<kbd>W</kbd> go <kbd>S</kbd> back <kbd>A</kbd><kbd>D</kbd> steer <kbd>H</kbd> honk',
+  iso: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk <kbd>Click</kbd> fire <kbd>Space</kbd> jump <kbd>Q</kbd><kbd>R</kbd> turn',
+  fps: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk <kbd>Mouse</kbd> look <kbd>Click</kbd> fire <kbd>V</kbd> map view',
+};
 
 export class Hud {
   constructor(on) {
@@ -39,6 +54,7 @@ export class Hud {
       else if (b.dataset.act) on.act(b.dataset.act);
     });
     this.cache = {};
+    this.map = new Minimap($('#minimap'));
   }
 
   #set(key, value, apply) {
@@ -48,6 +64,7 @@ export class Hud {
   }
 
   update(sim, view, audio, near) {
+    this.map.draw(sim, view);
     const p = sim.player;
     this.#set('ammo', p.weapon + JSON.stringify(p.ammo), () => {
       for (const b of this.bar.children) {
@@ -61,20 +78,26 @@ export class Hud {
     this.#set('bar', Math.min(100, Math.round(sim.smashed / STARS.at(-1) * 100)), v => { $('#fill').style.width = v + '%'; });
     this.#set('stars', sim.stars, n => [...$('#stars').children].forEach((s, i) => s.classList.toggle('won', i < n)));
     this.#set('bricks', sim.world.destroyed, v => { $('#count').textContent = v.toLocaleString('en-ZA'); });
-    const prompt = p.vehicle ? 'out' : near ? near.kind : '';
-    this.#set('prompt', prompt, v => {
-      $('#prompt').hidden = !v;
-      if (v) $('#prompt').innerHTML = `<kbd>E</kbd> ${v === 'out' ? 'Get out' : v === 'jet' ? 'Fly the jet' : v === 'monster' ? 'Drive the monster truck' : 'Drive the race car'}`;
-    });
-    const flying = p.vehicle?.kind === 'jet';
-    this.#set('hint', flying ? 'jet' : p.vehicle ? 'car' : view.mode, v => {
-      $('#hint').innerHTML = {
-        jet: '<kbd>W</kbd> fly <kbd>A</kbd><kbd>D</kbd> turn <kbd>Space</kbd> up <kbd>Shift</kbd> down',
-        car: '<kbd>W</kbd> go <kbd>S</kbd> back <kbd>A</kbd><kbd>D</kbd> steer <kbd>H</kbd> honk',
-        iso: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk <kbd>Click</kbd> fire <kbd>Space</kbd> jump <kbd>Q</kbd><kbd>R</kbd> turn',
-        fps: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk <kbd>Mouse</kbd> look <kbd>Click</kbd> fire <kbd>V</kbd> map view',
-      }[v];
-    });
+    const kind = p.vehicle?.kind;
+    let prompt = '';
+    if (kind === 'heli' && sim.carried) prompt = '<kbd>Click</kbd> Drop it!';
+    else if (kind === 'heli' && sim.grabbable()) {
+      const { type, obj } = sim.grabbable();
+      prompt = `<kbd>Click</kbd> Lift the ${type === 'animal' ? obj.kind : type === 'train' ? 'train' : obj.kind === 'cycle' ? 'monkey' : 'car'}`;
+    } else if (kind) prompt = p.y > 1.5 && flies(kind) ? '' : '<kbd>E</kbd> Get out'; // up high it would hide the ring
+    else if (near) prompt = `<kbd>E</kbd> ${DRIVE[near.kind]}`;
+    this.#set('prompt', prompt, v => { $('#prompt').hidden = !v; $('#prompt').innerHTML = v; });
+    this.#set('hint', HINTS[kind] ? kind : kind ? 'car' : view.mode, v => { $('#hint').innerHTML = HINTS[v]; });
+    // In these seats the mouse does something else, so the weapons step back.
+    this.#set('busy', kind === 'heli' || kind === 'fire', v => this.bar.classList.toggle('busy', v));
+    // How high up: a ladder with the aircraft on it.
+    const high = kind && flies(kind);
+    this.#set('flying', high, v => { $('#height').hidden = !v; });
+    if (high) {
+      const v = p.vehicle;
+      this.#set('height', Math.round(v.y), y => { $('#height').style.setProperty('--up', Math.min(1, y / (HEIGHT + 6))); $('#height b').textContent = y ? `${y} m` : 'ground'; });
+      this.#set('climb', v.vy > 2 ? '▲ going up' : v.vy < -2 ? '▼ going down' : v.y > .5 ? '● level' : 'Space = up', t => { $('#height em').textContent = t; });
+    }
     this.#set('mode', view.mode, m => {
       document.body.dataset.mode = m;
       $('#viewbtn').innerHTML = ICONS[m === 'iso' ? 'eye' : 'map'] + '<kbd>V</kbd>';

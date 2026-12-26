@@ -37,6 +37,13 @@ body[data-mode="fps"] .isoonly { display: none !important; }
 #weapons b { position: absolute; top: 1px; right: 4px; font-size: 16px; }
 #weapons span { display: block; font-size: 10px; white-space: nowrap; }
 
+#minimap { position: absolute; right: 14px; bottom: 34px; width: 192px; height: 192px; image-rendering: pixelated; border: 3px solid #14202c; border-radius: 50%; background: #3f7a34; }
+#fps { position: absolute; top: 82px; right: 14px; font-size: 14px; }
+#weapons.busy { opacity: .3; }
+#height { position: absolute; left: 22px; top: 140px; bottom: 120px; width: 90px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 18px; }
+#height div { position: relative; flex: 1; width: 18px; border: 3px solid #14202c; border-bottom: 8px solid #2fd04a; background: linear-gradient(#2b6fd4, #bfe6ff); }
+#height i { position: absolute; left: 50%; bottom: calc(var(--up, 0) * (100% - 34px)); translate: -50% 0; font-style: normal; font-size: 38px; line-height: 34px; color: #ffe14a; rotate: -45deg; transition: bottom .15s linear; }
+#height em { font-style: normal; font-size: 12px; white-space: nowrap; }
 #hint { position: absolute; bottom: 8px; width: 100%; text-align: center; font-size: 13px; }
 #prompt { position: absolute; bottom: 142px; left: 50%; transform: translateX(-50%); font-size: 22px; white-space: nowrap; background: rgba(20,32,44,.8); padding: 8px 16px; border: 3px solid #a6ff2e; animation: bob .8s infinite alternate; }
 #crosshair { display: none; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 3px solid #a6ff2e; border-radius: 50%; box-shadow: 0 0 0 2px #14202c; }
@@ -67,4 +74,5 @@ td { padding: min(5px, .6vh) 12px; }
 @keyframes bob { to { translate: 0 -5px; } }
 @keyframes pop { 40% { scale: 1.8; } }
 @keyframes banner { 0% { opacity: 0; scale: .3; } 12% { opacity: 1; scale: 1.15; } 20% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -30px; } }
+@media (max-width: 1100px) { #minimap { width: 120px; height: 120px; bottom: 130px; } }
 @media (max-width: 900px) { #weapons button { width: 56px; height: 64px; } #weapons span { display: none; } #hint { display: none; } #tools button { width: 42px; } }

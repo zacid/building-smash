@@ -1,7 +1,8 @@
 // Flying bricks, smoke, fire, flashes and shake.
 import * as THREE from 'three';
 
-const DEBRIS = 6000, SMOKE = 2600, FIRE = 2200;
+const DEBRIS = 4500, SMOKE = 1800, FIRE = 1800;
+const BURST = 500; // most new flying bricks in one frame
 const dummy = new THREE.Object3D(), color = new THREE.Color();
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -13,8 +14,7 @@ class Pool {
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = shadows;
-    dummy.scale.setScalar(0); dummy.updateMatrix();
-    for (let i = 0; i < count; i++) this.mesh.setMatrixAt(i, dummy.matrix);
+    this.mesh.count = 0; // grows with use
     this.items = Array.from({ length: count }, () => ({ life: 0 }));
     this.next = 0;
     this.live = 0;
@@ -23,6 +23,7 @@ class Pool {
   add(props, hex) {
     const i = this.next;
     this.next = (i + 1) % this.items.length;
+    this.mesh.count = Math.max(this.mesh.count, i + 1);
     const it = Object.assign(this.items[i], { g: 0, drag: 0, rx: 0, ry: 0, wx: 0, wy: 0, bounce: false, grow: 0, age: 0 }, props);
     this.mesh.setColorAt(i, color.setHex(hex));
     this.mesh.instanceColor.needsUpdate = true;
@@ -61,7 +62,17 @@ class Pool {
       this.mesh.setMatrixAt(i, dummy.matrix);
     });
     this.live = live;
-    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
+    if (changed) {
+      const m = this.mesh.instanceMatrix;
+      m.clearUpdateRanges();
+      m.addUpdateRange(0, this.mesh.count * 16);
+      m.needsUpdate = true;
+    }
+    if (!live) this.mesh.count = this.next = 0;
+  }
+  clear() {
+    for (const p of this.items) p.life = 0;
+    this.mesh.count = this.next = 0;
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
 }
@@ -84,10 +95,15 @@ export class Effects {
     scene.add(this.light);
     this.shake = 0;
     this.flash = 0;
+    this.detail = 1; // turned down on a slow computer
+    this.budget = BURST;
   }
 
   bricks({ cells, x, y, z, power }) {
-    const step = Math.max(1, cells.length / 220);
+    const want = Math.min(cells.length, 220, Math.ceil(this.budget));
+    if (want <= 0) return;
+    this.budget -= want;
+    const step = cells.length / want;
     for (let k = 0; k < cells.length; k += step) {
       const c = cells[Math.floor(k)];
       const dx = c.x + .5 - x, dy = c.y + .5 - y, dz = c.z + .5 - z, d = Math.hypot(dx, dy, dz) || 1;
@@ -113,8 +129,24 @@ export class Effects {
     this.puff(x, y, z, { n, spread: .5, speed, up: speed * .25, size, grow: -.6, life, colors: [0xfff4b0, 0xffd23a, 0xff8a1a, 0xff4a1a], pool: this.fire });
   }
 
+  firework(x, y, z) {
+    const hue = pick([0xff5a5a, 0x5aff7a, 0x5ac8ff, 0xffe14a, 0xff7ad9, 0xb98cff]);
+    for (let i = 0; i < 70; i++) {
+      const a = rand(0, 7), b = Math.acos(rand(-1, 1)), v = rand(9, 14);
+      this.fire.add({ x, y, z, vx: Math.cos(a) * Math.sin(b) * v, vy: Math.cos(b) * v, vz: Math.sin(a) * Math.sin(b) * v, g: -7, drag: 1.4, asleep: false, size: rand(.35, .6), life: rand(.9, 1.6) }, i % 5 ? hue : 0xffffff);
+    }
+  }
+
   explosion({ x, y, z, r, kind }) {
     const big = r / 3.4;
+    if (kind === 'stomp') { // dust and a ring, no fire
+      for (let i = 0; i < 70; i++) { const a = rand(0, 7), v = rand(6, 20); this.smoke.add({ x, y: .5, z, vx: Math.cos(a) * v, vy: rand(0, 3), vz: Math.sin(a) * v, drag: 2, asleep: false, size: rand(.8, 1.6), grow: .7, life: rand(.8, 1.6) }, pick([0xb8ad98, 0xd8ceb8, 0x968c7c])); }
+      const ring = this.rings[this.nextRing++ % this.rings.length];
+      Object.assign(ring, { t: 0, r: r * 2 });
+      ring.mesh.position.set(x, .3, z);
+      this.shake = Math.min(2.2, this.shake + 1.3);
+      return;
+    }
     this.flames(x, y, z, Math.round(14 * big + 10), 7 * big + 4, 1.5 * big);
     this.puff(x, y, z, { n: Math.round(10 * big + 4), spread: r * .5, speed: 3 * big + 2, up: 3, size: 1.6 * big, grow: 1.4 * big, life: 1.6, colors: [0x55504e, 0x77716c, 0x9a948c] });
     for (let i = 0; i < 12 * big; i++) this.fire.add({ x, y, z, vx: rand(-18, 18), vy: rand(-6, 22), vz: rand(-18, 18), g: -30, asleep: false, size: .35, life: rand(.4, 1) }, 0xffe870);
@@ -133,6 +165,7 @@ export class Effects {
   }
 
   update(dt, world) {
+    this.budget = BURST * this.detail;
     this.debris.update(dt, world);
     this.smoke.update(dt);
     this.fire.update(dt);
@@ -144,7 +177,7 @@ export class Effects {
       ring.mesh.material.opacity = 1 - ring.t;
     }
     this.light.intensity *= Math.exp(-9 * dt);
-    this.shake *= Math.exp(-5 * dt);
+    this.shake *= Math.exp(-7 * dt);
     this.flash *= Math.exp(-6 * dt);
   }
 

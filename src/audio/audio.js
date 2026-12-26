@@ -58,6 +58,18 @@ export class Audio {
     e.filter.type = 'lowpass'; e.gain.gain.value = 0;
     e.osc.connect(e.filter); e.sub.connect(e.filter); e.filter.connect(e.gain).connect(this.soundBus);
     e.osc.start(); e.sub.start();
+    // The chop of the helicopter's blades: the engine's loudness wobbles.
+    e.chop = ctx.createOscillator(); e.depth = ctx.createGain();
+    e.chop.type = 'square'; e.chop.frequency.value = 11; e.depth.gain.value = 0;
+    e.chop.connect(e.depth).connect(e.gain.gain);
+    e.chop.start();
+    // Rushing water, silent until the hose is on.
+    const water = ctx.createBufferSource(), band = ctx.createBiquadFilter();
+    water.buffer = this.noiseBuffer; water.loop = true;
+    band.type = 'bandpass'; band.frequency.value = 2200; band.Q.value = .6;
+    this.hose = ctx.createGain(); this.hose.gain.value = 0;
+    water.connect(band).connect(this.hose).connect(this.soundBus);
+    water.start();
 
     this.step = 0;
     this.next = ctx.currentTime + .1;
@@ -142,7 +154,7 @@ export class Audio {
   play(name, vol = 1) {
     if (!this.ctx || this.ctx.state !== 'running' || !this.sound || vol < .03) return;
     const now = this.ctx.currentTime;
-    const gap = { boom: .07, crunch: .09, rubble: .1, carhit: .08, tree: .08, splash: .12, honk: .5, meteor: .12 }[name] ?? .03;
+    const gap = { boom: .07, crunch: .09, rubble: .1, carhit: .08, tree: .08, splash: .12, honk: .5, roar: 1.2, step: .15, stomp: .3, toot: 1, derail: .8, wheel: 1, elephant: .7, giraffe: .5, lion: .9, penguin: .3, monkey: .3, boat: .6, siren: 1.8, firework: .25, meteor: .12 }[name] ?? .03;
     if (now - (this.last[name] ?? -9) < gap) return;
     this.last[name] = now;
     this.played[name] = (this.played[name] ?? 0) + 1;
@@ -185,19 +197,46 @@ export class Audio {
       case 'enter': [55, 62, 67].forEach((n, i) => this.#tone('sawtooth', midi(n), midi(n + 5), .14, .18 * vol, { at: i * .09 })); break;
       case 'exit': this.#tone('square', 400, 200, .15, .16 * vol); break;
       case 'honk': this.#tone('square', 330, 330, .35, .25 * vol); this.#tone('square', 415, 415, .35, .25 * vol); break;
+      case 'step': this.#tone('sine', 90 * r, 30, .25, .6 * vol); this.#noise(.18, .3 * vol, 500, 80); break;
+      case 'stomp': this.#tone('sine', 110, 24, .9, vol); this.#noise(1.2, .8 * vol, 1200, 50); this.#noise(.15, .5 * vol, 5000, 1500, { type: 'highpass' }); break;
+      case 'roar':
+        for (const [f, v] of [[150, .3], [157, .22], [76, .3]]) this.#tone('sawtooth', f, f * .45, 1.4, v * vol, { attack: .12 });
+        this.#noise(1.4, .6 * vol, 1500, 250, { type: 'bandpass', q: 1.5, attack: .15 });
+        break;
+      case 'rebuild': for (let i = 0; i < 30; i++) { const n = 60 + [0, 4, 7][i % 3] + Math.floor(i / 3) * 2; this.#tone('square', midi(n), midi(n), .09, .12 * vol, { at: i * .14 }); this.#noise(.04, .2 * vol, 3000, 1500, { at: i * .14 + .07, type: 'bandpass' }); } break;
+      case 'rebuilt': [72, 76, 79, 84].forEach((n, i) => this.#tone('triangle', midi(n), midi(n), .7, .3 * vol, { at: i * .05 })); break;
+      case 'toot': for (const at of [0, .35]) for (const f of [392, 494]) this.#tone('square', f, f, at ? .6 : .25, .16 * vol, { at, attack: .03 }); break;
+      case 'derail': this.#noise(1.4, .8 * vol, 3000, 150); this.#tone('square', 700 * r, 100, .8, .2 * vol); this.#tone('triangle', 2400, 900, .9, .14 * vol); break;
+      case 'wheel': for (let i = 0; i < 8; i++) this.#tone('square', midi(84 - i * 3), midi(82 - i * 3), .14, .18 * vol, { at: i * .11 }); break;
+      case 'elephant': this.#tone('sawtooth', 300 * r, 620, .25, .22 * vol, { attack: .05 }); this.#tone('sawtooth', 620 * r, 380, .6, .22 * vol, { at: .22 }); this.#tone('square', 310, 190, .8, .08 * vol); break;
+      case 'giraffe': this.#tone('sine', 180 * r, 520, .3, .4 * vol); break;
+      case 'lion': this.#tone('sawtooth', 130 * r, 60, .9, .3 * vol, { attack: .1 }); this.#noise(.9, .5 * vol, 900, 200, { type: 'bandpass', attack: .1 }); break;
+      case 'penguin': this.#tone('square', 700 * r, 1000, .1, .14 * vol); this.#tone('square', 800 * r, 600, .12, .14 * vol, { at: .11 }); break;
+      case 'monkey': for (let i = 0; i < 3; i++) this.#tone('square', 500 * r, 1100, .09, .15 * vol, { at: i * .12 }); break;
+      case 'boat': this.#tone('sawtooth', 150, 145, .7, .3 * vol, { attack: .05 }); break;
+      case 'bell': for (const at of [0, .18]) { this.#tone('triangle', 2100, 2100, .25, .25 * vol, { at }); this.#tone('sine', 2650, 2650, .2, .12 * vol, { at }); } break;
+      case 'siren': for (let i = 0; i < 6; i++) this.#tone('square', i % 2 ? 660 : 880, i % 2 ? 660 : 880, .3, .16 * vol, { at: i * .3, attack: .02 }); break;
+      case 'grab': this.#tone('triangle', 180, 900, .18, .35 * vol); this.#noise(.08, .4 * vol, 4000, 1500, { type: 'highpass' }); break;
+      case 'drop': this.#tone('triangle', 700, 150, .25, .3 * vol); break;
+      case 'miss': this.#tone('square', 220, 180, .12, .14 * vol); break;
+      case 'firework': this.#noise(.5, .5 * vol, 3000, 300); for (let i = 0; i < 5; i++) this.#noise(.05, .3 * vol, 7000, 3000, { at: .2 + i * .07 + Math.random() * .05, type: 'highpass' }); break;
       case 'click': this.#tone('square', 660, 880, .07, .2 * vol); break;
     }
   }
 
-  /** The motor of whatever is being driven; pass null when on foot. */
-  motor(kind, speed) {
+  water(on) { if (this.ctx) this.hose.gain.setTargetAtTime(on ? .3 : 0, this.ctx.currentTime, .06); }
+
+  /** The motor of whatever is being driven; pass null when on foot. Higher in the air sounds higher. */
+  motor(kind, speed, height = 0) {
     if (!this.ctx) return;
     const e = this.engine, t = this.ctx.currentTime, s = Math.abs(speed);
     const set = (param, v) => param.setTargetAtTime(v, t, .08);
+    set(e.depth.gain, kind === 'heli' ? .09 : 0);
     if (!kind) return set(e.gain.gain, 0);
-    const [base, rise, cut, vol] = kind === 'monster' ? [46, 3.2, 520, .2] : kind === 'racer' ? [80, 6, 1300, .1] : [120, 3, 2400, .07];
-    set(e.osc.frequency, base + s * rise);
-    set(e.sub.frequency, (base + s * rise) / 2);
+    const [base, rise, cut, vol] = kind === 'monster' ? [46, 3.2, 520, .2] : kind === 'racer' ? [80, 6, 1300, .1] : kind === 'heli' ? [62, 1, 800, .12] : kind === 'fire' ? [54, 3.5, 700, .16] : [120, 3, 2400, .07];
+    const hz = base + s * rise + height * 2.5;
+    set(e.osc.frequency, hz);
+    set(e.sub.frequency, hz / 2);
     set(e.filter.frequency, cut + s * 30);
     set(e.gain.gain, vol);
   }

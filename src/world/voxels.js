@@ -45,7 +45,28 @@ export class VoxelWorld {
   }
 
   /** Call once all bricks are placed: remembers how strong each layer was. */
-  seal() { for (const b of this.buildings) if (b) b.wall0 = b.wall.slice(); }
+  seal() {
+    this.type0 = this.type.slice();
+    for (const b of this.buildings) if (b) { b.wall0 = b.wall.slice(); b.cells0 = [...b.cells]; }
+  }
+
+  /** Puts every missing brick back where it was built, and returns where those are. */
+  restore() {
+    const back = [];
+    for (const b of this.buildings) {
+      if (!b) continue;
+      for (const i of b.cells0) {
+        if (this.type[i] !== EMPTY) continue;
+        this.type[i] = this.type0[i];
+        b.cells.add(i);
+        back.push(i);
+      }
+      b.wall.set(b.wall0);
+    }
+    this.destroyed = 0;
+    this.dirty.clear();
+    return back;
+  }
 
   /** Takes one brick out and returns what it was, or null. */
   remove(i) {
@@ -95,33 +116,37 @@ export class VoxelWorld {
    */
   collapse() {
     const falls = [];
+    const { sx, sy, sz, type, owner } = this, layer = sx * sz;
+    this.seen ??= new Uint32Array(type.length);
     for (const id of this.dirty) {
       const b = this.buildings[id];
       if (!b.cells.size) continue;
       // 1. A layer too weak to carry the rest.
       let top = -1;
-      for (const i of b.cells) { const y = this.coords(i)[1]; if (y > top) top = y; }
+      for (const i of b.cells) if (i > top) top = i;
+      top = Math.floor(top / layer);
       for (let y = 0; y < top; y++) {
         if (!b.wall0[y] || b.wall[y] >= b.wall0[y] * SUPPORT) continue;
-        const above = [];
-        for (const i of b.cells) if (this.coords(i)[1] > y) above.push(i);
+        const above = [], from = (y + 1) * layer;
+        for (const i of b.cells) if (i >= from) above.push(i);
         if (above.length) falls.push(this.#takeFall(b, above, y));
         break;
       }
       // 2. Pieces that no longer touch the ground.
-      const held = new Set(), stack = [];
-      for (const i of b.cells) if (this.coords(i)[1] === 0) { held.add(i); stack.push(i); }
+      const stamp = this.stamp = (this.stamp || 0) + 1, seen = this.seen, stack = [];
+      let held = 0;
+      for (const i of b.cells) if (i < layer) { seen[i] = stamp; stack.push(i); held++; }
       while (stack.length) {
-        const [x, y, z] = this.coords(stack.pop());
-        for (const [dx, dy, dz] of NEAR) {
-          if (!this.inside(x + dx, y + dy, z + dz)) continue;
-          const j = this.index(x + dx, y + dy, z + dz);
-          if (this.owner[j] === id && this.type[j] !== EMPTY && !held.has(j)) { held.add(j); stack.push(j); }
+        const i = stack.pop(), x = i % sx, column = i % layer, z = (column - x) / sx, y = (i - column) / layer;
+        for (let f = 0; f < 6; f++) {
+          if (f === 0 ? x === sx - 1 : f === 1 ? x === 0 : f === 2 ? y === sy - 1 : f === 3 ? y === 0 : f === 4 ? z === sz - 1 : z === 0) continue;
+          const j = i + (f === 0 ? 1 : f === 1 ? -1 : f === 2 ? layer : f === 3 ? -layer : f === 4 ? sx : -sx);
+          if (owner[j] === id && type[j] !== EMPTY && seen[j] !== stamp) { seen[j] = stamp; stack.push(j); held++; }
         }
       }
-      if (held.size === b.cells.size) continue;
+      if (held === b.cells.size) continue;
       const loose = new Set();
-      for (const i of b.cells) if (!held.has(i)) loose.add(i);
+      for (const i of b.cells) if (seen[i] !== stamp) loose.add(i);
       while (loose.size) {
         const first = loose.values().next().value, group = [first], todo = [first];
         loose.delete(first);

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export class PixelScreen {
   constructor(renderer) {
     this.renderer = renderer;
+    this.rows = 540;
     this.target = new THREE.WebGLRenderTarget(4, 4, {
       type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
       depthTexture: new THREE.DepthTexture(4, 4),
@@ -35,7 +36,7 @@ export class PixelScreen {
           if (far4 - z > limit) c *= .34;
           c = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
           c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.16);
-          c = floor(c * 28. + .5 + bayer(vUv / texel) * .8) / 28.;
+          c = floor(c * 36. + .5 + bayer(vUv / texel) * .35) / 36.; // only a trace of dither, so flat things stay flat
           gl_FragColor = vec4(mix(c, vec3(1., .97, .85), flash), 1.);
         }`,
       depthTest: false, depthWrite: false,
@@ -47,12 +48,13 @@ export class PixelScreen {
 
   resize(width, height) {
     const ratio = window.devicePixelRatio || 1;
-    this.renderer.setSize(width, height, false);
-    this.renderer.setPixelRatio(ratio);
-    // One art pixel is several screen pixels; about 360 art rows whatever the monitor.
-    this.pixel = Math.max(2, Math.round(height * ratio / 360));
+    // One art pixel is a few screen pixels; about this many art rows whatever the monitor.
+    this.pixel = Math.max(2, Math.round(height * ratio / this.rows));
     const w = Math.max(2, Math.ceil(width * ratio / this.pixel)), h = Math.max(2, Math.ceil(height * ratio / this.pixel));
     this.target.setSize(w, h);
+    // The canvas is only as big as the art; the page scales it up with hard edges. Far less to colour in.
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(w, h, false);
     this.material.uniforms.texel.value.set(1 / w, 1 / h);
   }
 
