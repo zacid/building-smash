@@ -1,0 +1,70 @@
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+html, body { height: 100%; overflow: hidden; background: #8fd0ff; }
+body { font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-weight: 700; color: #fff; text-shadow: 2px 2px 0 #14202c; }
+#game { position: fixed; inset: 0; width: 100vw; height: 100vh; image-rendering: pixelated; cursor: crosshair; display: block; }
+body[data-mode="iso"] #game { cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><g fill='none' stroke='black' stroke-width='6'><circle cx='20' cy='20' r='12'/></g><g fill='none' stroke='%23a6ff2e' stroke-width='3'><circle cx='20' cy='20' r='12'/><path d='M20 2v10M20 28v10M2 20h10M28 20h10'/></g><rect x='18' y='18' width='4' height='4' fill='white'/></svg>") 20 20, crosshair; }
+[hidden] { display: none !important; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud button { pointer-events: auto; }
+body[data-panel="title"] #hud { display: none; }
+
+button { font: inherit; color: inherit; text-shadow: inherit; cursor: pointer; border: 3px solid #14202c; background: #2b3a4d; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35), inset 0 3px 0 rgba(255,255,255,.2); }
+button:hover { filter: brightness(1.18); }
+kbd { font: inherit; display: inline-block; min-width: 1.7em; padding: 0 .35em; margin: 1px; border: 2px solid #14202c; background: #f4f6fa; color: #14202c; text-shadow: none; text-align: center; box-shadow: 0 3px 0 #14202c; }
+
+#score { position: absolute; top: 14px; left: 14px; width: min(300px, 40vw); }
+#stars { display: flex; gap: 6px; }
+#stars span { width: 46px; height: 46px; color: #2b3a4d; filter: drop-shadow(3px 3px 0 #14202c); }
+#stars span.won { color: #ffe14a; animation: pop .6s; }
+#meter { height: 22px; margin: 8px 0 4px; border: 3px solid #14202c; background: #2b3a4d; }
+#fill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, #2fd04a 0 14px, #a6ff2e 14px 18px); transition: width .2s; }
+#bricks { font-size: 14px; }
+
+#tools { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; }
+#tools button { width: 54px; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 24px; line-height: 1; gap: 3px; }
+#tools svg { width: 28px; height: 28px; display: block; }
+#tools kbd { font-size: 10px; box-shadow: none; }
+#tools button.off { background: #6b2f36; opacity: .8; }
+body[data-mode="fps"] .isoonly { display: none !important; }
+
+#weapons { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+#weapons button { position: relative; width: 76px; height: 76px; padding: 4px; opacity: .45; filter: grayscale(1); }
+#weapons button.have { opacity: 1; filter: none; }
+#weapons button.on { background: #4a78b8; transform: translateY(-10px); border-color: #fff; }
+#weapons svg { width: 50px; height: 50px; display: block; margin: 0 auto; }
+#weapons i { position: absolute; top: 1px; left: 4px; font-style: normal; font-size: 11px; }
+#weapons b { position: absolute; top: 1px; right: 4px; font-size: 16px; }
+#weapons span { display: block; font-size: 10px; white-space: nowrap; }
+
+#hint { position: absolute; bottom: 8px; width: 100%; text-align: center; font-size: 13px; }
+#prompt { position: absolute; bottom: 142px; left: 50%; transform: translateX(-50%); font-size: 22px; white-space: nowrap; background: rgba(20,32,44,.8); padding: 8px 16px; border: 3px solid #a6ff2e; animation: bob .8s infinite alternate; }
+#crosshair { display: none; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 3px solid #a6ff2e; border-radius: 50%; box-shadow: 0 0 0 2px #14202c; }
+#crosshair::after { content: ""; position: absolute; left: 6px; top: 6px; width: 4px; height: 4px; background: #fff; }
+body[data-mode="fps"] #crosshair { display: block; }
+
+#banner { position: absolute; top: 20%; width: 100%; display: flex; justify-content: center; align-items: center; gap: 16px; font-size: clamp(32px, 6vw, 72px); opacity: 0; color: #ffe14a; }
+#banner svg { width: 1.2em; height: 1.2em; }
+#banner.show { animation: banner 2.4s forwards; }
+
+.panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(28px, 3vh); background: rgba(16,30,44,.55); text-align: center; }
+#pause { background: rgba(16,30,44,.82); }
+h1 { font-size: clamp(48px, 11vmin, 130px); line-height: .95; letter-spacing: .04em; }
+h1 span { display: block; color: #a6ff2e; text-shadow: 4px 4px 0 #14202c, 8px 8px 0 #1d5c2c; }
+h1 span + span { color: #fff; }
+h2 { font-size: clamp(28px, 6vmin, 64px); color: #ffe14a; }
+.who { font-size: 22px; }
+.big { font-size: clamp(24px, 4.5vmin, 44px); padding: .4em 1.2em; background: #2fd04a; animation: bob .9s infinite alternate; }
+.big.no { background: #d9453a; animation: none; }
+.row { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
+.keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 36px; align-items: flex-end; font-size: 20px; }
+.keys small { display: block; margin-top: 10px; font-size: 14px; }
+.keys svg { width: 36px; height: 48px; display: block; margin: 0 auto; }
+.wide { min-width: 6em; }
+table { border-collapse: collapse; font-size: min(16px, 2.3vh); text-align: left; }
+td { padding: min(5px, .6vh) 12px; }
+
+@keyframes bob { to { translate: 0 -5px; } }
+@keyframes pop { 40% { scale: 1.8; } }
+@keyframes banner { 0% { opacity: 0; scale: .3; } 12% { opacity: 1; scale: 1.15; } 20% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -30px; } }
+@media (max-width: 900px) { #weapons button { width: 56px; height: 64px; } #weapons span { display: none; } #hint { display: none; } #tools button { width: 42px; } }

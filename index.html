@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Building Smash</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%232fd04a'/><rect x='3' y='3' width='4' height='4' fill='%23fff'/><rect x='9' y='9' width='4' height='4' fill='%23fff'/></svg>">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="score">
+      <div id="stars"></div>
+      <div id="meter"><div id="fill"></div></div>
+      <div id="bricks">Bricks smashed <b id="count">0</b></div>
+    </div>
+    <div id="tools">
+      <button id="viewbtn" data-act="view" title="Change view (V)"></button>
+      <button class="isoonly" data-act="turnl" title="Turn the map (Q)">⟲<kbd>Q</kbd></button>
+      <button class="isoonly" data-act="turnr" title="Turn the map (R)">⟳<kbd>R</kbd></button>
+      <button data-act="ask" title="New city (N)"><span data-icon="redo"></span><kbd>N</kbd></button>
+      <button id="musicbtn" data-act="music" title="Music (M)"><span data-icon="music"></span><kbd>M</kbd></button>
+      <button id="soundbtn" data-act="sound" title="Sound"><span data-icon="sound"></span></button>
+      <button data-act="pause" title="Pause (P)"><span data-icon="pause"></span><kbd>P</kbd></button>
+    </div>
+    <div id="crosshair"></div>
+    <div id="banner"></div>
+    <div id="prompt" hidden></div>
+    <div id="weapons"></div>
+    <div id="hint"></div>
+  </div>
+
+  <section class="panel" id="title">
+    <h1><span>BUILDING</span><span>SMASH</span></h1>
+    <p class="who" id="who">Knock it all down!</p>
+    <button class="big" data-act="play">▶ PLAY</button>
+    <div class="keys">
+      <div><kbd>W</kbd><br><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><small>walk</small></div>
+      <div><svg viewBox="0 0 24 32"><rect x="3" y="2" width="18" height="28" rx="9" fill="#fff"/><path d="M3 11a9 9 0 0 1 9-9v12H3z" fill="#2fd04a"/><rect x="11" y="2" width="2" height="12" fill="#1c2430"/></svg><small>smash!</small></div>
+      <div><kbd class="wide">Space</kbd><small>jump</small></div>
+      <div><kbd>E</kbd><small>drive &amp; fly</small></div>
+      <div><kbd>V</kbd><small>change view</small></div>
+    </div>
+  </section>
+
+  <section class="panel" id="pause" hidden>
+    <h2>Paused</h2>
+    <button class="big" data-act="resume">▶ PLAY</button>
+    <table>
+      <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td><td>walk, drive, fly</td></tr>
+      <tr><td><kbd>Click</kbd></td><td>fire (hold to keep firing)</td></tr>
+      <tr><td><kbd>1</kbd>–<kbd>6</kbd> or mouse wheel</td><td>change weapon</td></tr>
+      <tr><td><kbd>Space</kbd></td><td>jump, or fly up</td></tr>
+      <tr><td><kbd>Shift</kbd></td><td>fly down</td></tr>
+      <tr><td><kbd>E</kbd></td><td>get in or out</td></tr>
+      <tr><td><kbd>H</kbd></td><td>honk</td></tr>
+      <tr><td><kbd>V</kbd></td><td>map view or your own eyes</td></tr>
+      <tr><td><kbd>Q</kbd><kbd>R</kbd></td><td>turn the map</td></tr>
+      <tr><td><kbd>+</kbd><kbd>−</kbd></td><td>closer or further</td></tr>
+      <tr><td><kbd>M</kbd></td><td>music on or off</td></tr>
+    </table>
+  </section>
+
+  <section class="panel" id="ask" hidden>
+    <h2>Build a new city?</h2>
+    <div class="row">
+      <button class="big" data-act="new">✔ YES</button>
+      <button class="big no" data-act="no">✖ NO</button>
+    </div>
+  </section>
+
+  <section class="panel" id="win" hidden>
+    <h2>★ ★ ★<br><span id="winner">SMASHING!</span></h2>
+    <div class="row">
+      <button class="big" data-act="new">NEW CITY</button>
+      <button class="big no" data-act="more">KEEP SMASHING</button>
+    </div>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
